@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  /* ─── Paleta Klyp ─────────────────────────────────────────────────────── */
+  --color-klyp-navy: #051937;
+  --color-klyp-navy-light: #1a3a6b;
+  --color-klyp-accent: #2e6db4;
+  --color-klyp-pale: #e8edf5;
+  --color-klyp-gray: #6b7280;
+  --color-klyp-text-dark: #374151;
+
+  /* ─── Tipografía ──────────────────────────────────────────────────────── */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* ─── Border radius ───────────────────────────────────────────────────── */
+  --radius-card: 8px;
+  --radius-input: 6px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  * {
+    border-color: var(--color-border, theme(colors.gray.200));
+  }
+
+  body {
+    background-color: var(--color-background, white);
+    color: var(--color-klyp-text-dark);
+    font-family: var(--font-sans);
+  }
+}

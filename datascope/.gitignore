@@ -1,0 +1,75 @@
+# ─── Entornos ──────────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.staging
+.env.production
+*.env
+
+# ─── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+
+# ─── Node / Next.js ────────────────────────────────────────────────────────────
+node_modules/
+.next/
+out/
+build/
+.DS_Store
+*.pem
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.npm
+.eslintcache
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── Docker ────────────────────────────────────────────────────────────────────
+# (no ignorar docker-compose.yml — son parte del repo)
+
+# ─── IDEs ──────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ─── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Alembic ───────────────────────────────────────────────────────────────────
+# (mantener alembic/versions/ en el repo)
+
+# ─── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
