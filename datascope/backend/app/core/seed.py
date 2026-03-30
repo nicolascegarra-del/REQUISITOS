@@ -76,8 +76,11 @@ async def seed_database(db: AsyncSession) -> None:
     Siembra datos iniciales necesarios para el funcionamiento del sistema.
     Idempotente: si los datos ya existen, no los duplica.
     """
+    from app.core.wizard_seed import seed_wizard_steps
+
     await _seed_plans(db)
     await _seed_superadmin(db)
+    await seed_wizard_steps(db)
     logger.info("Seed completado")
 
 

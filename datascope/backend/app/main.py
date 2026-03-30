@@ -26,10 +26,18 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup_event():
-    """Ejecuta el seed de datos en cada arranque (idempotente)."""
+    """Ejecuta el seed de datos y crea buckets MinIO en cada arranque (idempotente)."""
     from app.core.database import AsyncSessionLocal
     from app.core.seed import seed_database
+    from app.core.storage import ensure_buckets
 
+    # Crear buckets MinIO
+    try:
+        await ensure_buckets()
+    except Exception as e:
+        logger.warning("No se pudieron crear los buckets de MinIO: %s", e)
+
+    # Seed de datos
     async with AsyncSessionLocal() as db:
         try:
             await seed_database(db)
@@ -40,12 +48,14 @@ async def startup_event():
 
 
 # ── Routers ──────────────────────────────────────────────────────────────────
-from app.routers import auth, projects, billing, admin  # noqa: E402
+from app.routers import auth, projects, billing, admin, requirements, documents  # noqa: E402
 
 app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
+app.include_router(requirements.router)
+app.include_router(documents.router)
 
 
 @app.get("/health", tags=["health"])

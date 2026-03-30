@@ -29,6 +29,18 @@ EMAIL_TEMPLATES: dict[str, dict[str, str]] = {
         "subject": "Te han invitado a un proyecto en DataScope",
         "body": "Hola, has sido invitado al proyecto '{project_name}': {base_url}/invite/{token}",
     },
+    "doc_ready": {
+        "subject": "Tu documento está listo para revisar — DataScope",
+        "body": "Hola {name}, el documento v{version} del proyecto '{project_name}' está listo para revisar: {base_url}/dashboard",
+    },
+    "doc_approved": {
+        "subject": "Documento aprobado — DataScope",
+        "body": "Hola {name}, el cliente ha aprobado el documento v{version} del proyecto '{project_name}'.",
+    },
+    "doc_rejected": {
+        "subject": "El cliente ha solicitado cambios — DataScope",
+        "body": "Hola {name}, el cliente ha solicitado cambios en el documento del proyecto '{project_name}'.",
+    },
 }
 
 

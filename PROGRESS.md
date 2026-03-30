@@ -1,45 +1,63 @@
 # DataScope — Progreso de Desarrollo
 
-## Sprint actual: 1
-## Última tarea completada: 1.11 (Sprint 1 completo)
+## Sprint actual: 2
+## Última tarea completada: 2.8 (Sprint 2 completo)
 ## Fecha última actualización: 2026-03-30
 
 ## Completado
+
+### Sprint 1
 - [x] 1.1 — Estructura del monorepo y Docker Compose
-- [x] 1.2 — Modelos SQLAlchemy + Alembic (Plan, User, Subscription, UsageTracking, AuditLog)
-- [x] 1.3 — Seed automático en startup de FastAPI (planes + superadmin)
-- [x] 1.4 — Core de seguridad + Auth endpoints (register, verify-email, login, forgot/reset password, /me)
-- [x] 1.5 — Feature Gates (core/feature_gates.py — todos los gates + increment/get_usage)
-- [x] 1.6 — CRUD de Proyectos (modelos Project/ProjectTemplate/Invitation + router)
-- [x] 1.7 — Integración Stripe completa (checkout, webhook, portal, subscription)
-- [x] 1.8 — EmailConfig + Email Service dinámico (modelo + admin router + email_service)
-- [x] 1.9 — Frontend: Auth + Dashboard base (login, register, sidebar, UpgradeModal, api-client)
-- [x] 1.10 — Frontend: Proyectos CRUD (lista, nuevo proyecto, detalle)
-- [x] 1.11 — Frontend: Verify email, forgot password, reset password
+- [x] 1.2 — Modelos SQLAlchemy + Alembic
+- [x] 1.3 — Seed automático en startup
+- [x] 1.4 — Core de seguridad + Auth endpoints
+- [x] 1.5 — Feature Gates
+- [x] 1.6 — CRUD de Proyectos
+- [x] 1.7 — Integración Stripe completa
+- [x] 1.8 — EmailConfig + Email Service dinámico
+- [x] 1.9 — Frontend: Auth + Dashboard base
+- [x] 1.10 — Frontend: Proyectos CRUD
+- [x] 1.11 — Frontend: Recuperación de contraseña y verificación email
+
+### Sprint 2
+- [x] 2.1 — Modelos de documentos e imágenes + seed WizardSteps (dashboard y pipeline, 6 fases)
+- [x] 2.2 — MinIO: Storage Service (upload_image, upload_pdf, get_signed_url, delete_file)
+- [x] 2.3 — Endpoints Wizard (GET steps, POST submit) + Imágenes (GET, POST upload, DELETE)
+- [x] 2.4 — Celery Task: Generación con Claude (claude-sonnet-4-20250514, JSON + PDF + MinIO)
+- [x] 2.5 — PDF con WeasyPrint (header, secciones, galería imágenes, footer aprobación)
+- [x] 2.6 — Frontend: Wizard Multistep (6 pasos, barra progreso, image upload drag&drop)
+- [x] 2.7 — Frontend: Visor de Documento (secciones, polling generación, descarga PDF)
+- [x] 2.8 — Frontend: Onboarding Checklist (widget flotante, localStorage, steps guiados)
 
 ## En progreso
-(ninguno — Sprint 1 completado)
+(ninguno — Sprint 2 completado)
 
 ## Pendiente
-- [ ] SPRINT 2 — Wizard + IA + Imágenes (ver sprint_plan.md)
+- [ ] SPRINT 3 — Revisión, Versiones y Comentarios (ver sprint_plan.md)
 
 ## Bloqueantes
-- ⚠️ La migración inicial de Alembic debe ejecutarse manualmente: `docker-compose exec backend alembic upgrade head`
-- ⚠️ Stripe requiere configurar stripe_price_id_monthly/yearly en los planes via admin o seed
-- ⚠️ FERNET_KEY debe generarse antes del primer arranque (ver .env.example)
+- ⚠️ Migración Alembic pendiente: `docker-compose exec backend alembic revision --autogenerate -m "add documents and wizard" && alembic upgrade head`
+- ⚠️ ANTHROPIC_API_KEY debe configurarse en .env para que la generación funcione
+- ⚠️ MinIO debe estar corriendo para uploads de imágenes y PDFs
 
-## Decisiones tomadas
-- Tailwind CSS v4 con `@theme` en globals.css (API nativa)
-- Next.js 15 con `output: "standalone"` para Docker optimizado
-- Access token en memoria (Zustand), refresh via cookie HttpOnly gestionada por el servidor
-- Soft delete con SoftDeleteMixin reutilizable para User y Project
-- Feature gates centralizados en core/feature_gates.py — siempre se aplican en backend
-- Email service sin config → silencia el envío y loguea la omisión (no lanza excepción)
-- Middleware Next.js verifica cookie de sesión ligera `ds_session` para proteger rutas del dashboard
+## Nuevos archivos (Sprint 2)
+### Backend
+- `app/models/document.py` — RequirementDocument, DocumentSection, DocumentComment, ReferenceImage, WizardStep
+- `app/core/wizard_seed.py` — 12 pasos wizard (6 dashboard + 6 pipeline)
+- `app/core/storage.py` — Cliente MinIO + ensure_buckets()
+- `app/services/storage_service.py` — upload_image, upload_pdf, get_signed_url, delete_file
+- `app/services/pdf_service.py` — Generación PDF con WeasyPrint
+- `app/tasks/generate_document.py` — Celery task + integración Claude
+- `app/routers/requirements.py` — Wizard + Images endpoints
+- `app/routers/documents.py` — Historial, documento actual, PDF URL
 
-## Archivos clave
-- `backend/app/core/feature_gates.py` — CRÍTICO: límites por plan
-- `backend/app/core/security.py` — JWT + bcrypt + dependencias FastAPI
-- `backend/app/core/seed.py` — seed idempotente de planes y superadmin
-- `frontend/src/lib/api-client.ts` — intercepta errores 403 y dispara UpgradeModal
-- `frontend/src/stores/auth-store.ts` — token en memoria con Zustand
+### Frontend
+- `app/(dashboard)/projects/[id]/wizard/page.tsx` — Wizard 6 pasos con image upload
+- `app/(dashboard)/projects/[id]/document/page.tsx` — Visor con polling
+- `components/shared/onboarding-checklist.tsx` — Widget onboarding flotante
+
+## Decisiones técnicas (Sprint 2)
+- Claude recibe imágenes via URL firmada (type: url) — MinIO debe ser accesible desde Celery
+- PDF generado con CSS inline (WeasyPrint no carga externos)
+- Polling en frontend cada 3s mientras document.status === 'draft'
+- Onboarding en localStorage + columna User.onboarding_completed para persistencia servidor

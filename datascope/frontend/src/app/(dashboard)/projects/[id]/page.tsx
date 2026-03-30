@@ -71,7 +71,22 @@ export default function ProjectDetailPage() {
           <p className="text-sm text-klyp-text-dark">{project.description}</p>
         )}
 
-        <p className="mt-4 text-xs text-gray-400">
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            href={`/dashboard/projects/${project.id}/wizard`}
+            className="rounded-md bg-klyp-accent px-4 py-2 text-sm font-medium text-white hover:bg-klyp-navy-light transition-colors"
+          >
+            Completar Wizard
+          </Link>
+          <Link
+            href={`/dashboard/projects/${project.id}/document`}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm text-klyp-gray hover:bg-gray-50 transition-colors"
+          >
+            Ver Documento
+          </Link>
+        </div>
+
+        <p className="mt-6 text-xs text-gray-400">
           Creado el {new Date(project.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </div>
