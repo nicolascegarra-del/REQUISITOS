@@ -1,22 +1,28 @@
 """
-Endpoints de documentos: historial de versiones, documento actual y descarga PDF.
+Endpoints de documentos: historial de versiones, documento actual, descarga PDF,
+aprobación y rechazo.
 """
 import uuid
-from typing import Annotated, Any
+from datetime import datetime, timezone
+from typing import Annotated, Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.feature_gates import gate_pdf_export
+from app.core.feature_gates import gate_ai_generations, gate_pdf_export
 from app.core.security import get_current_user
+from app.models.audit import AuditLog
 from app.models.document import DocumentSection, DocumentStatus, RequirementDocument, SectionStatus
-from app.models.project import Project
+from app.models.project import Project, ProjectStatus
 from app.models.user import User
+from app.services.email_service import EmailService
 from app.services.storage_service import storage_service
+
+email_service = EmailService()
 
 router = APIRouter(tags=["documents"])
 
@@ -125,6 +131,290 @@ async def get_pdf_url(
 
     url = await storage_service.get_signed_url(doc.generated_doc_url, "pdfs", expires_seconds=86400)
     return {"url": url}
+
+
+class RejectBody(BaseModel):
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def reason_not_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("reason cannot be empty")
+        return v.strip()
+
+
+@router.post("/projects/{project_id}/documents/{doc_id}/approve", status_code=status.HTTP_200_OK)
+async def approve_document(
+    project_id: uuid.UUID,
+    doc_id: uuid.UUID,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Solo el cliente asignado al proyecto puede aprobar.
+    Requiere que ninguna sección tenga status 'needs_revision'.
+    Guarda firma digital: email + IP + timestamp.
+    """
+    project = await _get_project_access(project_id, current_user, db)
+
+    # Solo el cliente puede aprobar
+    if project.client_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Solo el cliente puede aprobar el documento")
+
+    # Cargar documento con secciones
+    doc_result = await db.execute(
+        select(RequirementDocument)
+        .options(selectinload(RequirementDocument.sections))
+        .where(
+            RequirementDocument.id == doc_id,
+            RequirementDocument.project_id == project_id,
+        )
+    )
+    doc = doc_result.scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+
+    if doc.status != DocumentStatus.draft and doc.status != DocumentStatus.pending_review:
+        raise HTTPException(status_code=400, detail="Solo se puede aprobar un documento en revisión")
+
+    # Verificar que no hay secciones con needs_revision
+    blocked = [s.section_key for s in doc.sections if s.status == SectionStatus.needs_revision]
+    if blocked:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Las siguientes secciones necesitan revisión: {', '.join(blocked)}",
+        )
+
+    # Firma digital
+    client_ip = request.client.host if request.client else None
+    now = datetime.now(timezone.utc)
+
+    doc.status = DocumentStatus.approved
+    doc.approved_at = now
+    doc.approved_by_id = current_user.id
+    doc.approved_by_email = current_user.email
+    doc.approved_ip = client_ip
+
+    # Actualizar estado del proyecto
+    project.status = ProjectStatus.approved
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="document.approved",
+        resource_type="requirement_document",
+        resource_id=doc_id,
+        metadata_={
+            "version": doc.version,
+            "approved_by_email": current_user.email,
+            "approved_ip": client_ip,
+        },
+        ip_address=client_ip,
+    ))
+
+    await db.commit()
+
+    # Email al analista (owner)
+    owner_result = await db.execute(select(User).where(User.id == project.owner_id))
+    owner = owner_result.scalar_one_or_none()
+    if owner:
+        await email_service.send(
+            to=owner.email,
+            template="doc_approved",
+            context={"name": owner.name, "version": doc.version, "project_name": project.name},
+            db=db,
+        )
+
+    return {"message": "Documento aprobado", "approved_at": now.isoformat()}
+
+
+@router.post("/projects/{project_id}/documents/{doc_id}/reject", status_code=status.HTTP_200_OK)
+async def reject_document(
+    project_id: uuid.UUID,
+    doc_id: uuid.UUID,
+    body: RejectBody,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Solo el cliente puede rechazar el documento."""
+    project = await _get_project_access(project_id, current_user, db)
+
+    if project.client_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Solo el cliente puede rechazar el documento")
+
+    doc_result = await db.execute(
+        select(RequirementDocument).where(
+            RequirementDocument.id == doc_id,
+            RequirementDocument.project_id == project_id,
+        )
+    )
+    doc = doc_result.scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+
+    if doc.status == DocumentStatus.approved:
+        raise HTTPException(status_code=400, detail="No se puede rechazar un documento ya aprobado")
+
+    doc.status = DocumentStatus.rejected
+    client_ip = request.client.host if request.client else None
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="document.rejected",
+        resource_type="requirement_document",
+        resource_id=doc_id,
+        metadata_={"version": doc.version, "reason": body.reason},
+        ip_address=client_ip,
+    ))
+
+    await db.commit()
+
+    # Email al analista
+    owner_result = await db.execute(select(User).where(User.id == project.owner_id))
+    owner = owner_result.scalar_one_or_none()
+    if owner:
+        await email_service.send(
+            to=owner.email,
+            template="doc_rejected",
+            context={"name": owner.name, "project_name": project.name, "reason": body.reason},
+            db=db,
+        )
+
+    return {"message": "Documento rechazado"}
+
+
+class RegenerateBody(BaseModel):
+    change_summary: str
+    updated_answers: Optional[dict[str, Any]] = None
+
+    @field_validator("change_summary")
+    @classmethod
+    def summary_not_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("change_summary cannot be empty")
+        return v.strip()
+
+
+@router.post(
+    "/projects/{project_id}/documents/regenerate",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Regenerar documento (nueva versión)",
+)
+async def regenerate_document(
+    project_id: uuid.UUID,
+    body: RegenerateBody,
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Solo el owner del proyecto (analista) puede regenerar.
+    Crea una nueva versión inmutable y encola la tarea Celery con el contexto
+    de comentarios no resueltos del documento anterior.
+    Gate: ai_generations_per_month.
+    """
+    project = await _get_project_access(project_id, current_user, db)
+
+    if project.owner_id != current_user.id and current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Solo el analista puede regenerar el documento")
+
+    # Gate: límite de generaciones IA
+    user_result = await db.execute(
+        select(User).options(selectinload(User.plan)).where(User.id == current_user.id)
+    )
+    user_with_plan = user_result.scalar_one()
+    await gate_ai_generations(user_with_plan, db)
+
+    # Obtener documento actual
+    current_doc_result = await db.execute(
+        select(RequirementDocument)
+        .options(selectinload(RequirementDocument.sections), selectinload(RequirementDocument.comments))
+        .where(
+            RequirementDocument.project_id == project_id,
+            RequirementDocument.is_current == True,
+        )
+    )
+    current_doc = current_doc_result.scalar_one_or_none()
+    if current_doc is None:
+        raise HTTPException(status_code=404, detail="No hay documento actual para este proyecto")
+
+    # Recopilar comentarios no resueltos como change_request
+    unresolved = [
+        f"[{c.section_key}] {c.content}"
+        for c in current_doc.comments
+        if not c.is_resolved
+    ]
+    change_request = "\n".join(unresolved) if unresolved else None
+
+    # Resumen de la versión anterior (usar el JSON generado como referencia)
+    previous_summary = None
+    if current_doc.generated_doc_json:
+        summary = current_doc.generated_doc_json.get("executive_summary", "")
+        previous_summary = f"Versión {current_doc.version} — Resumen: {summary[:500]}"
+
+    # Marcar doc actual como no current
+    current_doc.is_current = False
+
+    # Crear nuevo documento
+    new_doc = RequirementDocument(
+        project_id=project_id,
+        version=current_doc.version + 1,
+        answers_json=body.updated_answers if body.updated_answers is not None else current_doc.answers_json,
+        status=DocumentStatus.draft,
+        is_current=True,
+        change_summary=body.change_summary,
+        created_by_id=current_user.id,
+    )
+    db.add(new_doc)
+    await db.flush()
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="document.version_created",
+        resource_type="requirement_document",
+        resource_id=new_doc.id,
+        metadata_={
+            "version": new_doc.version,
+            "change_summary": body.change_summary,
+            "previous_doc_id": str(current_doc.id),
+        },
+        ip_address=request.client.host if request.client else None,
+    ))
+
+    await db.commit()
+
+    # Encolar tarea Celery
+    from app.tasks.generate_document import generate_requirements_doc
+    generate_requirements_doc.delay(
+        str(project_id),
+        str(new_doc.id),
+        previous_version_summary=previous_summary,
+        change_request=change_request,
+    )
+
+    # Email al cliente si está asignado
+    if project.client_id:
+        client_result = await db.execute(select(User).where(User.id == project.client_id))
+        client = client_result.scalar_one_or_none()
+        if client:
+            await email_service.send(
+                to=client.email,
+                template="doc_ready",
+                context={
+                    "name": client.name,
+                    "version": new_doc.version,
+                    "project_name": project.name,
+                },
+                db=db,
+            )
+
+    return {
+        "document_id": str(new_doc.id),
+        "version": new_doc.version,
+        "message": f"Generando versión {new_doc.version}. Recibirás una notificación cuando esté lista.",
+    }
 
 
 def _doc_to_response(doc: RequirementDocument) -> DocumentResponse:

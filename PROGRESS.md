@@ -1,7 +1,7 @@
 # DataScope — Progreso de Desarrollo
 
-## Sprint actual: 2
-## Última tarea completada: 2.8 (Sprint 2 completo)
+## Sprint actual: 3
+## Última tarea completada: 3.7 (Sprint 3 completo)
 ## Fecha última actualización: 2026-03-30
 
 ## Completado
@@ -29,16 +29,49 @@
 - [x] 2.7 — Frontend: Visor de Documento (secciones, polling generación, descarga PDF)
 - [x] 2.8 — Frontend: Onboarding Checklist (widget flotante, localStorage, steps guiados)
 
+### Sprint 3
+- [x] 3.1 — Endpoints Secciones y Comentarios (GET/PATCH sections, GET/POST/PATCH/resolve comments)
+- [x] 3.2 — Endpoints de Aprobación y Rechazo (firma digital: email + IP + timestamp)
+- [x] 3.3 — Endpoint de Regeneración (nueva versión, comentarios no resueltos como change_request)
+- [x] 3.4 — Frontend: Visor de Documento completo (VersionTimeline, SectionBlock + comentarios, ApproveDialog, RegenerateDialog)
+- [x] 3.5 — Acceso público del cliente (POST/GET /invitations, accept, página /invite/[token])
+- [x] 3.6 — Notificaciones in-app SSE (Notification model, endpoints CRUD + stream, NotificationBell en sidebar)
+- [x] 3.7 — Archivado de proyectos (PATCH archive/unarchive, filtro ?archived=, UI toggle y botón en detalle)
+
 ## En progreso
-(ninguno — Sprint 2 completado)
+(ninguno — Sprint 3 completado)
 
 ## Pendiente
-- [ ] SPRINT 3 — Revisión, Versiones y Comentarios (ver sprint_plan.md)
+- [ ] SPRINT 4 — Linaje de Datos + Glosario + Plantillas (ver sprint_plan.md)
 
 ## Bloqueantes
-- ⚠️ Migración Alembic pendiente: `docker-compose exec backend alembic revision --autogenerate -m "add documents and wizard" && alembic upgrade head`
+- ⚠️ Migración Alembic pendiente: `alembic revision --autogenerate -m "add notifications" && alembic upgrade head`
 - ⚠️ ANTHROPIC_API_KEY debe configurarse en .env para que la generación funcione
 - ⚠️ MinIO debe estar corriendo para uploads de imágenes y PDFs
+- ⚠️ redis-py[asyncio] debe estar instalado para el SSE con Redis pub/sub
+
+## Nuevos archivos (Sprint 3)
+### Backend
+- `app/models/notification.py` — Notification model
+- `app/routers/comments.py` — Secciones + comentarios (6 endpoints)
+- `app/routers/invitations.py` — POST/GET/accept invitaciones
+- `app/routers/notifications.py` — CRUD + SSE stream + helper create_notification
+- Modificado `app/routers/documents.py` — approve, reject, regenerate
+- Modificado `app/routers/projects.py` — archive, unarchive, filtro ?archived=
+- Modificado `app/tasks/generate_document.py` — previous_version_summary + change_request
+
+### Frontend
+- `app/(dashboard)/projects/[id]/document/page.tsx` — Visor completo (reescrito)
+- `app/(dashboard)/projects/[id]/page.tsx` — Botón archivar/desarchivar
+- `app/(dashboard)/projects/page.tsx` — Toggle ver archivados
+- `app/invite/[token]/page.tsx` — Página pública de invitación
+- `components/shared/notification-bell.tsx` — Campana con SSE + dropdown
+
+## Decisiones técnicas (Sprint 3)
+- SSE usa Redis pub/sub cuando está disponible; fallback a polling cada 5s
+- Firma digital de aprobación: email + IP + timestamp almacenados en RequirementDocument
+- Comentarios no resueltos se pasan a Claude como change_request en regeneraciones
+- Invitación crea usuario con role='client' y email_verified=True si no existe
 
 ## Nuevos archivos (Sprint 2)
 ### Backend

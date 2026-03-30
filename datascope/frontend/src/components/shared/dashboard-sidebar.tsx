@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, FolderOpen, CreditCard, LogOut, Settings } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
 import { apiClient } from "@/lib/api-client";
+import { NotificationBell } from "@/components/shared/notification-bell";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
@@ -28,8 +29,9 @@ export function DashboardSidebar() {
     <>
       {/* Desktop sidebar */}
       <aside className="hidden w-60 flex-shrink-0 bg-klyp-navy md:flex md:flex-col">
-        <div className="flex h-16 items-center px-6">
+        <div className="flex h-16 items-center justify-between px-6">
           <span className="text-lg font-bold text-white font-display">DataScope</span>
+          <NotificationBell />
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4">

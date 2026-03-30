@@ -39,7 +39,11 @@ EMAIL_TEMPLATES: dict[str, dict[str, str]] = {
     },
     "doc_rejected": {
         "subject": "El cliente ha solicitado cambios — DataScope",
-        "body": "Hola {name}, el cliente ha solicitado cambios en el documento del proyecto '{project_name}'.",
+        "body": "Hola {name}, el cliente ha solicitado cambios en el documento del proyecto '{project_name}'. Motivo: {reason}",
+    },
+    "comment_added": {
+        "subject": "Nuevo comentario en tu proyecto — DataScope",
+        "body": "Hola {name}, {commenter_name} ha añadido un comentario en la sección '{section_key}' del proyecto '{project_name}': {base_url}/dashboard",
     },
 }
 

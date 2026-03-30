@@ -9,6 +9,7 @@ from app.models.document import (
     RequirementDocument, DocumentSection, DocumentComment,
     ReferenceImage, WizardStep, DocumentStatus, SectionStatus,
 )
+from app.models.notification import Notification
 
 __all__ = [
     "Plan", "User", "UserRole",
@@ -18,4 +19,5 @@ __all__ = [
     "EmailConfig", "EmailProvider",
     "RequirementDocument", "DocumentSection", "DocumentComment",
     "ReferenceImage", "WizardStep", "DocumentStatus", "SectionStatus",
+    "Notification",
 ]

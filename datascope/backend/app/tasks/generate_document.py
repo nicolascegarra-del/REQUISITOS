@@ -87,16 +87,31 @@ def _build_user_prompt(context: dict) -> list[dict]:
     return content
 
 
-def generate_requirements_doc(project_id_str: str, document_id_str: str):
+def generate_requirements_doc(
+    project_id_str: str,
+    document_id_str: str,
+    previous_version_summary: str | None = None,
+    change_request: str | None = None,
+):
     """
     Tarea Celery que genera el documento de requisitos con Claude.
-    Llamada como: generate_requirements_doc.delay(project_id, document_id)
+    Para regeneraciones, pasar previous_version_summary y change_request.
     """
     import asyncio
-    return asyncio.run(_async_generate(project_id_str, document_id_str))
+    return asyncio.run(_async_generate(
+        project_id_str,
+        document_id_str,
+        previous_version_summary=previous_version_summary,
+        change_request=change_request,
+    ))
 
 
-async def _async_generate(project_id_str: str, document_id_str: str):
+async def _async_generate(
+    project_id_str: str,
+    document_id_str: str,
+    previous_version_summary: str | None = None,
+    change_request: str | None = None,
+):
     """Lógica async de la generación (llamada desde la tarea Celery sync)."""
     import anthropic
     from sqlalchemy import select
@@ -151,8 +166,8 @@ async def _async_generate(project_id_str: str, document_id_str: str):
                 "answers": document.answers_json,
                 "reference_images": reference_images,
                 "glossary": [],  # Se llenará en Sprint 4 (módulo glosario)
-                "previous_version_summary": None,
-                "change_request": None,
+                "previous_version_summary": previous_version_summary,
+                "change_request": change_request,
             }
 
             # 4. Llamar a Claude

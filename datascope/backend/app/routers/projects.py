@@ -2,7 +2,7 @@
 CRUD de proyectos con feature gates para límites por plan.
 """
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -22,16 +22,29 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 @router.get("", response_model=list[ProjectResponse])
 async def list_projects(
-    current_user: Annotated[User, Depends(get_current_user)],
+    archived: Optional[Literal["true", "false", "all"]] = "false",
+    current_user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
     db: AsyncSession = Depends(get_db),
 ):
-    """Lista proyectos donde el usuario es owner o client."""
+    """
+    Lista proyectos donde el usuario es owner o client.
+    ?archived=false (default) → solo activos
+    ?archived=true → solo archivados
+    ?archived=all → todos
+    """
+    conditions = [
+        Project.deleted_at.is_(None),
+        (Project.owner_id == current_user.id) | (Project.client_id == current_user.id),
+    ]
+
+    if archived == "false":
+        conditions.append(Project.status != ProjectStatus.archived)
+    elif archived == "true":
+        conditions.append(Project.status == ProjectStatus.archived)
+    # archived == "all" → sin filtro de status
+
     result = await db.execute(
-        select(Project).where(
-            Project.deleted_at.is_(None),
-            Project.status != ProjectStatus.archived,
-            (Project.owner_id == current_user.id) | (Project.client_id == current_user.id),
-        ).order_by(Project.created_at.desc())
+        select(Project).where(*conditions).order_by(Project.created_at.desc())
     )
     return result.scalars().all()
 
@@ -164,3 +177,79 @@ async def delete_project(
         resource_id=project.id,
         metadata_={"name": project.name},
     ))
+
+
+@router.patch("/{project_id}/archive", response_model=ProjectResponse)
+async def archive_project(
+    project_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Archiva el proyecto. Solo el owner puede archivar.
+    Solo se puede archivar si el estado es 'approved' o 'closed'.
+    """
+    result = await db.execute(
+        select(Project).where(Project.id == project_id, Project.deleted_at.is_(None))
+    )
+    project = result.scalar_one_or_none()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+
+    if project.owner_id != current_user.id and current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Solo el propietario puede archivar el proyecto")
+
+    if project.status not in (ProjectStatus.approved, ProjectStatus.closed):
+        raise HTTPException(
+            status_code=400,
+            detail="Solo se pueden archivar proyectos aprobados o cerrados",
+        )
+
+    project.status = ProjectStatus.archived
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="project.archived",
+        resource_type="project",
+        resource_id=project.id,
+        metadata_={"name": project.name},
+    ))
+
+    await db.commit()
+    await db.refresh(project)
+    return project
+
+
+@router.patch("/{project_id}/unarchive", response_model=ProjectResponse)
+async def unarchive_project(
+    project_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Desarchiva el proyecto (lo pone en estado 'closed')."""
+    result = await db.execute(
+        select(Project).where(Project.id == project_id, Project.deleted_at.is_(None))
+    )
+    project = result.scalar_one_or_none()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+
+    if project.owner_id != current_user.id and current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Solo el propietario puede desarchivar el proyecto")
+
+    if project.status != ProjectStatus.archived:
+        raise HTTPException(status_code=400, detail="El proyecto no está archivado")
+
+    project.status = ProjectStatus.closed
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="project.unarchived",
+        resource_type="project",
+        resource_id=project.id,
+        metadata_={"name": project.name},
+    ))
+
+    await db.commit()
+    await db.refresh(project)
+    return project

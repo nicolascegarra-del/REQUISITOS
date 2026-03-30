@@ -48,7 +48,7 @@ async def startup_event():
 
 
 # ── Routers ──────────────────────────────────────────────────────────────────
-from app.routers import auth, projects, billing, admin, requirements, documents  # noqa: E402
+from app.routers import auth, projects, billing, admin, requirements, documents, comments, invitations, notifications  # noqa: E402
 
 app.include_router(auth.router)
 app.include_router(projects.router)
@@ -56,6 +56,9 @@ app.include_router(billing.router)
 app.include_router(admin.router)
 app.include_router(requirements.router)
 app.include_router(documents.router)
+app.include_router(comments.router)
+app.include_router(invitations.router)
+app.include_router(notifications.router)
 
 
 @app.get("/health", tags=["health"])
