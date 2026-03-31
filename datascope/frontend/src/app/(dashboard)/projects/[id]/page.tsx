@@ -129,6 +129,18 @@ export default function ProjectDetailPage() {
             >
               Ver Documento
             </Link>
+            <Link
+              href={`/dashboard/projects/${project.id}/lineage`}
+              className="rounded-md border border-gray-300 px-4 py-2 text-sm text-klyp-gray hover:bg-gray-50 transition-colors"
+            >
+              Linaje de Datos
+            </Link>
+            <Link
+              href={`/dashboard/projects/${project.id}/glossary`}
+              className="rounded-md border border-gray-300 px-4 py-2 text-sm text-klyp-gray hover:bg-gray-50 transition-colors"
+            >
+              Glosario
+            </Link>
           </div>
         )}
 

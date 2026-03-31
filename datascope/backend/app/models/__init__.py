@@ -10,6 +10,7 @@ from app.models.document import (
     ReferenceImage, WizardStep, DocumentStatus, SectionStatus,
 )
 from app.models.notification import Notification
+from app.models.lineage import DataTable, TableDependency, KpiDefinition, GlossaryTerm
 
 __all__ = [
     "Plan", "User", "UserRole",
@@ -20,4 +21,5 @@ __all__ = [
     "RequirementDocument", "DocumentSection", "DocumentComment",
     "ReferenceImage", "WizardStep", "DocumentStatus", "SectionStatus",
     "Notification",
+    "DataTable", "TableDependency", "KpiDefinition", "GlossaryTerm",
 ]

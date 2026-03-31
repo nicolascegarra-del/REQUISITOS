@@ -160,12 +160,27 @@ async def _async_generate(
                 except Exception:
                     pass  # Si falla la URL firmada, continuar sin esa imagen
 
-            # 3. Construir contexto
+            # 3. Cargar glosario del proyecto (Sprint 4)
+            from app.models.lineage import GlossaryTerm
+            glossary_result = await db.execute(
+                select(GlossaryTerm).where(GlossaryTerm.project_id == project_id)
+            )
+            glossary_terms = glossary_result.scalars().all()
+            glossary = [
+                {
+                    "term": t.term,
+                    "definition": t.definition,
+                    "synonyms": t.synonyms or [],
+                }
+                for t in glossary_terms
+            ]
+
+            # 4. Construir contexto
             context = {
                 "project_type": project.type,
                 "answers": document.answers_json,
                 "reference_images": reference_images,
-                "glossary": [],  # Se llenará en Sprint 4 (módulo glosario)
+                "glossary": glossary,
                 "previous_version_summary": previous_version_summary,
                 "change_request": change_request,
             }

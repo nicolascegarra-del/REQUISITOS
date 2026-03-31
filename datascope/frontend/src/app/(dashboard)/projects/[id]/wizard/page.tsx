@@ -179,7 +179,21 @@ export default function WizardPage() {
   useEffect(() => {
     apiClient
       .get<WizardStep[]>(`/projects/${projectId}/wizard`)
-      .then((res) => setSteps(res.data))
+      .then((res) => {
+        setSteps(res.data);
+        // Pre-fill answers from template if available
+        const prefillKey = `wizard_prefill_${projectId}`;
+        const stored = localStorage.getItem(prefillKey);
+        if (stored) {
+          try {
+            const prefill = JSON.parse(stored) as Record<string, unknown>;
+            setAnswers(prefill);
+          } catch {
+            // ignore parse errors
+          }
+          localStorage.removeItem(prefillKey);
+        }
+      })
       .catch(() => setError("Error cargando el wizard"))
       .finally(() => setLoading(false));
   }, [projectId]);

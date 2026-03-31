@@ -1,7 +1,7 @@
 # DataScope — Progreso de Desarrollo
 
-## Sprint actual: 3
-## Última tarea completada: 3.7 (Sprint 3 completo)
+## Sprint actual: 4 — COMPLETADO
+## Última tarea completada: 4.7
 ## Fecha última actualización: 2026-03-30
 
 ## Completado
@@ -38,17 +38,52 @@
 - [x] 3.6 — Notificaciones in-app SSE (Notification model, endpoints CRUD + stream, NotificationBell en sidebar)
 - [x] 3.7 — Archivado de proyectos (PATCH archive/unarchive, filtro ?archived=, UI toggle y botón en detalle)
 
+### Sprint 4
+- [x] 4.1 — Modelos DataTable, TableDependency, KpiDefinition, GlossaryTerm
+- [x] 4.2 — Endpoints de Linaje (tablas, KPIs, dependencias, export JSON/MD gated)
+- [x] 4.3 — Endpoints de Glosario + integración con Claude (términos inyectados en prompt)
+- [x] 4.4 — Endpoints de Plantillas (CRUD, save-as-template, admin templates)
+- [x] 4.5 — Frontend: Módulo Linaje (Tablas + columnas dinámicas, KPIs + SQL editor, Dependencias)
+- [x] 4.6 — Frontend: Glosario (tabla inline editing) + Plantillas (modal en nuevo proyecto)
+- [x] 4.7 — Exportación ZIP completa (PDF + linaje JSON/MD + glosario MD + metadatos)
+
 ## En progreso
-(ninguno — Sprint 3 completado)
+(ninguno)
 
 ## Pendiente
-- [ ] SPRINT 4 — Linaje de Datos + Glosario + Plantillas (ver sprint_plan.md)
+- [ ] Sprint 5 — Quality Contracts + Panel Admin + Pulido final
 
 ## Bloqueantes
-- ⚠️ Migración Alembic pendiente: `alembic revision --autogenerate -m "add notifications" && alembic upgrade head`
+- ⚠️ Migración Alembic pendiente: `alembic revision --autogenerate -m "add lineage and glossary" && alembic upgrade head`
 - ⚠️ ANTHROPIC_API_KEY debe configurarse en .env para que la generación funcione
 - ⚠️ MinIO debe estar corriendo para uploads de imágenes y PDFs
 - ⚠️ redis-py[asyncio] debe estar instalado para el SSE con Redis pub/sub
+
+## Nuevos archivos (Sprint 4)
+### Backend
+- `app/models/lineage.py` — DataTable, TableDependency, KpiDefinition, GlossaryTerm
+- `app/routers/lineage.py` — CRUD tablas, KPIs, dependencias + export JSON/MD
+- `app/routers/glossary.py` — CRUD glosario (gate glossary_module)
+- `app/routers/templates.py` — GET/POST plantillas + admin CRUD
+- `app/routers/export.py` — GET /projects/{id}/export → ZIP (PDF + linaje + glosario)
+- Modificado `app/models/__init__.py` — imports nuevos modelos
+- Modificado `app/tasks/generate_document.py` — glosario inyectado en prompt Claude
+- Modificado `app/services/storage_service.py` — método download_file()
+- Modificado `app/main.py` — registrados routers lineage, glossary, templates, export
+
+### Frontend
+- `app/(dashboard)/projects/[id]/lineage/page.tsx` — Tablas + KPIs + Dependencias (3 tabs)
+- `app/(dashboard)/projects/[id]/glossary/page.tsx` — Tabla glosario con inline editing
+- `app/(dashboard)/projects/new/page.tsx` — Modal "¿Empezar desde plantilla?" + pre-fill wizard
+- Modificado `app/(dashboard)/projects/[id]/wizard/page.tsx` — pre-fill desde localStorage
+- Modificado `app/(dashboard)/projects/[id]/page.tsx` — links a Linaje y Glosario
+
+## Decisiones técnicas (Sprint 4)
+- Export ZIP construido en memoria (io.BytesIO) — no se persiste en MinIO
+- Pre-fill de wizard desde plantilla via localStorage (wizard_prefill_{projectId}) — sin endpoint backend
+- Glosario inyectado en prompt Claude como lista {term, definition, synonyms}
+- Feature gate glossary_module protege endpoints de glosario; gate advanced_exports protege export linaje
+- gate pdf_export protege exportación ZIP completa
 
 ## Nuevos archivos (Sprint 3)
 ### Backend

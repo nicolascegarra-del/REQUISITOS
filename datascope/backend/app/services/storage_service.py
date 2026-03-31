@@ -90,5 +90,16 @@ class StorageService:
         except S3Error:
             pass  # Si ya no existe, no es un error
 
+    async def download_file(self, storage_key: str, bucket_type: str = "pdfs") -> bytes:
+        """Descarga un archivo de MinIO y devuelve los bytes."""
+        client = self._client()
+        bucket = BUCKETS.get(bucket_type, BUCKETS["pdfs"])
+        response = client.get_object(bucket_name=bucket, object_name=storage_key)
+        try:
+            return response.read()
+        finally:
+            response.close()
+            response.release_conn()
+
 
 storage_service = StorageService()
